@@ -5,6 +5,7 @@ Bots NEVER cheat: they only inspect their own hand and public table information
 (table cards, played history, known missing suits, card counts, required suit).
 """
 
+import heapq
 import random
 
 
@@ -37,17 +38,20 @@ def _highest_value_on_table(table_cards, required_suit):
 def _choose_thulla_card(valid_cards, personality):
     """
     When unable to follow suit, pick a card to give Thulla.
-    Usually discard a dangerous high card (Ace, King, Queen).
+    Uses a Max-Heap (via heapq with negated values) to quickly pick the
+    highest-value dangerous card (Ace, King, Queen) without full sorting.
     """
-    sorted_high = sorted(valid_cards, key=lambda c: c["value"], reverse=True)
-    if personality == "aggressive" or len(sorted_high) == 1:
-        return sorted_high[0]
-    if personality == "defensive" and len(sorted_high) >= 2:
+    max_heap = []
+    for idx, card in enumerate(valid_cards):
+        heapq.heappush(max_heap, (-card["value"], idx, card))
+
+    if personality == "defensive" and len(valid_cards) >= 2:
         # Defensive bot sometimes picks the highest from its shortest suit
         groups = _group_by_suit(valid_cards)
         shortest_suit = min(groups.keys(), key=lambda s: len(groups[s]))
         return max(groups[shortest_suit], key=lambda c: c["value"])
-    return sorted_high[0]
+
+    return heapq.heappop(max_heap)[2]
 
 
 def _choose_medium_card(valid_cards, table_cards, required_suit, personality):
@@ -106,10 +110,12 @@ def _choose_hard_card(
     player_index,
     missing_suits,
     opponent_counts,
+    suit_counts=None,
 ):
     """
     Hard bot:
     - Remembers missing suits of opponents to avoid leading risky suits.
+    - Uses a Min-Heap (heapq) and suit_counts hash map to pick the safest suit.
     - Adapts between early, mid, and late game based on card counts.
     - Carefully avoids taking Thulla when holding a winning card.
     - Discards high cards from short suits when giving Thulla.
@@ -121,23 +127,23 @@ def _choose_hard_card(
     # Leading a new round
     if required_suit is None:
         groups = _group_by_suit(valid_cards)
-        scored_suits = []
+        suit_heap = []  # Min-Heap storing (risk_score, suit)
         for suit, cards in groups.items():
             risk = _estimate_suit_risk(suit, other_players, missing_suits)
-            # Lower risk and more cards in the suit are safer to lead
-            score = risk * 10 - len(cards)
-            scored_suits.append((score, suit))
+            remaining = suit_counts.get(suit, 13) if suit_counts else 13
+            # Lower risk, more cards in our hand, and more cards remaining in play = safer
+            score = risk * 10 - len(cards) - (remaining * 0.2)
+            heapq.heappush(suit_heap, (score, suit))
 
-        scored_suits.sort(key=lambda item: item[0])
-        safest_suit = scored_suits[0][1]
+        best_score, safest_suit = heapq.heappop(suit_heap)
         candidates = sorted(groups[safest_suit], key=lambda c: c["value"])
 
         # If nobody is known to be missing this suit and we are aggressive/endgame, dump mid-high
-        if scored_suits[0][0] <= 0 and personality == "aggressive" and len(candidates) >= 2:
+        if best_score <= 0 and personality == "aggressive" and len(candidates) >= 2:
             return candidates[-2]
 
         # Otherwise lead the lowest safe card in the safest suit
-        if is_endgame and len(candidates) > 1 and scored_suits[0][0] <= 0:
+        if is_endgame and len(candidates) > 1 and best_score <= 0:
             return candidates[0]
 
         # Slight randomness between the two lowest cards to avoid predictability
@@ -212,4 +218,5 @@ def choose_bot_card(game, bot_index, valid_cards):
         player_index=bot_index,
         missing_suits=game["missing_suits"],
         opponent_counts=opponent_counts,
+        suit_counts=game.get("suit_counts"),
     )

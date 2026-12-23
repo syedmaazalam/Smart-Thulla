@@ -8,6 +8,41 @@ to read and explain.
 
 import random
 import uuid
+from collections import deque
+
+# ==================== SIMPLE CIRCULAR LINKED LIST ====================
+class PlayerNode:
+    """One node in a circular linked list representing players at the table."""
+    def __init__(self, index):
+        self.index = index
+        self.next = None
+
+
+def build_player_ring(num_players=4):
+    """Build a circular linked list: 0 -> 1 -> 2 -> 3 -> 0."""
+    nodes = [PlayerNode(i) for i in range(num_players)]
+    for i in range(num_players):
+        nodes[i].next = nodes[(i + 1) % num_players]
+    return nodes[0]
+
+
+def remove_from_ring(head, target_index):
+    """Remove a finished player node from the circular linked list."""
+    if head is None:
+        return None
+    if head.next is head and head.index == target_index:
+        return None
+    prev = head
+    curr = head.next
+    while True:
+        if curr.index == target_index:
+            prev.next = curr.next
+            return curr.next if head.index == target_index else head
+        prev = curr
+        curr = curr.next
+        if prev is head:
+            break
+    return head
 
 # Centralized house rules (easy to change later)
 OPENING_ROUND_NO_THULLA = True
@@ -67,14 +102,18 @@ def shuffle_deck(deck):
 
 
 def deal_cards(deck, num_players=4):
-    """Distribute cards equally among players and return a list of hands."""
-    hands = []
-    for _ in range(num_players):
-        hands.append([])
+    """
+    Distribute cards equally among players using a Queue (collections.deque).
+    Cards are popped from the front (top of the deck) with popleft().
+    """
+    hands = [[] for _ in range(num_players)]
+    deck_queue = deque(deck)
+    player_index = 0
 
-    for index, card in enumerate(deck):
-        player_index = index % num_players
+    while deck_queue:
+        card = deck_queue.popleft()
         hands[player_index].append(card)
+        player_index = (player_index + 1) % num_players
 
     return hands
 
@@ -181,7 +220,15 @@ def start_new_game(player_name="Player", difficulty="medium"):
         "current_player": starter,
         "required_suit": None,
         "table_cards": [],       # list of {"player": idx, "card": card_dict, "is_thulla": bool}
-        "discard_pile": [],      # cards removed after normal/opening rounds
+        "discard_pile": [],      # Stack: last discarded card is at the top (discard_pile[-1])
+        "move_history": [],      # Stack: every move pushed with append()
+        "player_ring": build_player_ring(4),  # Circular linked list of active players
+        "suit_counts": {         # Hash map: remaining cards per suit still in play
+            "spades": 13,
+            "hearts": 13,
+            "diamonds": 13,
+            "clubs": 13,
+        },
         "played_history": [],    # public list of {"player": idx, "card": card_dict, "round": int}
         "missing_suits": {0: set(), 1: set(), 2: set(), 3: set()},
         "phase": "playing",      # playing, round_complete, paused, game_over
@@ -260,7 +307,21 @@ def check_thulla(game, card):
 
 
 def get_next_player(game, from_index):
-    """Return the next active (unfinished) player clockwise after from_index."""
+    """
+    Return the next active (unfinished) player clockwise after from_index.
+    Walks the circular linked list (player_ring) of active players.
+    """
+    head = game.get("player_ring")
+    if head is not None:
+        curr = head
+        visited = 0
+        while visited < 4:
+            if curr.index == from_index:
+                return curr.next.index
+            curr = curr.next
+            visited += 1
+
+    # Fallback if from_index was already removed from the ring
     num_players = len(game["players"])
     for offset in range(1, num_players + 1):
         idx = (from_index + offset) % num_players
@@ -325,6 +386,11 @@ def play_card(game, player_index, suit, rank):
         "player": player_index,
         "card": chosen_card,
         "is_thulla": is_thulla,
+    })
+    game["move_history"].append({   # Push onto move stack
+        "player": player_index,
+        "card": chosen_card,
+        "round": game["round_number"],
     })
     game["played_history"].append({
         "player": player_index,
@@ -503,18 +569,23 @@ def finish_round(game):
 
         next_starter = receiver_idx
     else:
-        # Normal or opening round: discard all table cards
+        # Normal or opening round: push discarded cards onto discard_pile stack
+        # and decrement suit_counts hash map (remaining cards in play per suit)
         for entry in table_cards:
-            game["discard_pile"].append(entry["card"])
+            card = entry["card"]
+            game["discard_pile"].append(card)
+            game["suit_counts"][card["suit"]] -= 1
         next_starter = result["next_starter"]
 
     # Mark players with empty hands as finished (in the order they played their final card)
+    # and remove them from the circular linked list (player_ring)
     for idx in played_order:
         player = game["players"][idx]
         if not player["finished"] and len(player["hand"]) == 0:
             player["finished"] = True
             game["finish_order"].append(idx)
             player["position"] = len(game["finish_order"])
+            game["player_ring"] = remove_from_ring(game["player_ring"], idx)
 
     # Clear table for next round
     game["table_cards"] = []
