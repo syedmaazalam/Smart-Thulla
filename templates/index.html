@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>THULLA – The Classic Pakistani Card Game</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <!-- HOME SCREEN -->
+  <section id="home-screen" class="screen home-screen active" aria-label="Home Screen">
+    <div class="home-decor-cards" aria-hidden="true">
+      <div class="decor-card decor-left"><span class="red">♥</span><b>A</b></div>
+      <div class="decor-card decor-right"><span class="black">♠</span><b>A</b></div>
+      <div class="decor-card decor-bottom-left"><span class="black">♣</span><b>K</b></div>
+      <div class="decor-card decor-bottom-right"><span class="red">♦</span><b>Q</b></div>
+    </div>
+
+    <div class="home-card">
+      <div class="brand-emblem" aria-hidden="true">♠</div>
+      <h1 class="wordmark">THULLA</h1>
+      <p class="subtitle">The Classic Pakistani Card Game</p>
+
+      <div class="form-group">
+        <label for="player-name-input">Your Name</label>
+        <input id="player-name-input" type="text" maxlength="18" placeholder="Enter your name" value="Player" />
+      </div>
+
+      <div class="form-group">
+        <label>Difficulty</label>
+        <div class="difficulty-grid" role="radiogroup" aria-label="Bot Difficulty">
+          <button type="button" class="diff-btn" data-diff="easy">
+            <strong>Easy</strong>
+            <span>Random valid moves</span>
+          </button>
+          <button type="button" class="diff-btn active" data-diff="medium">
+            <strong>Medium</strong>
+            <span>Smart &amp; balanced</span>
+          </button>
+          <button type="button" class="diff-btn" data-diff="hard">
+            <strong>Hard</strong>
+            <span>Tracks missing suits</span>
+          </button>
+        </div>
+      </div>
+
+      <button id="play-game-btn" type="button" class="btn btn-gold btn-large">
+        Play Game
+      </button>
+
+      <div class="home-secondary-actions">
+        <button id="home-rules-btn" type="button" class="btn btn-ghost">How to Play</button>
+        <button id="home-stats-btn" type="button" class="btn btn-ghost">Statistics</button>
+        <button id="home-settings-btn" type="button" class="btn btn-ghost">Settings</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN GAME SCREEN -->
+  <section id="game-screen" class="screen game-screen" aria-label="Game Table">
+    <header class="top-nav">
+      <div class="nav-left">
+        <span class="nav-logo">♠ THULLA</span>
+      </div>
+      <div class="nav-center">
+        <span id="round-badge" class="round-badge">Round 1</span>
+        <span id="diff-badge" class="diff-badge">Medium</span>
+      </div>
+      <div class="nav-right">
+        <button id="sound-toggle-btn" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+        <button id="fast-mode-btn" class="icon-btn" title="Fast Mode" aria-label="Toggle Fast Mode">⚡</button>
+        <button id="game-rules-btn" class="icon-btn" title="Rules" aria-label="Rules">?</button>
+        <button id="game-settings-btn" class="icon-btn" title="Settings" aria-label="Settings">⚙</button>
+        <button id="pause-btn" class="icon-btn" title="Pause" aria-label="Pause">⏸</button>
+      </div>
+    </header>
+
+    <main class="table-wrapper">
+      <div class="felt-table">
+        <!-- TOP BOT: HAMZA -->
+        <div id="seat-2" class="player-seat seat-top" data-player="2">
+          <div class="seat-avatar" style="--avatar-bg: #7a2e2e;">H</div>
+          <div class="seat-info">
+            <div class="seat-name">Hamza <span class="trait">Aggressive</span></div>
+            <div class="seat-meta"><span class="card-count" id="count-2">13</span> cards</div>
+            <div class="thinking-indicator" id="thinking-2">Thinking<span>.</span><span>.</span><span>.</span></div>
+            <div class="finished-badge" id="finished-2"></div>
+          </div>
+          <div class="bot-card-stack" id="stack-2" aria-hidden="true"></div>
+        </div>
+
+        <!-- LEFT BOT: ALI -->
+        <div id="seat-1" class="player-seat seat-left" data-player="1">
+          <div class="seat-avatar" style="--avatar-bg: #1d4e68;">A</div>
+          <div class="seat-info">
+            <div class="seat-name">Ali <span class="trait">Defensive</span></div>
+            <div class="seat-meta"><span class="card-count" id="count-1">13</span> cards</div>
+            <div class="thinking-indicator" id="thinking-1">Thinking<span>.</span><span>.</span><span>.</span></div>
+            <div class="finished-badge" id="finished-1"></div>
+          </div>
+          <div class="bot-card-stack" id="stack-1" aria-hidden="true"></div>
+        </div>
+
+        <!-- RIGHT BOT: AHMED -->
+        <div id="seat-3" class="player-seat seat-right" data-player="3">
+          <div class="seat-avatar" style="--avatar-bg: #4b3869;">M</div>
+          <div class="seat-info">
+            <div class="seat-name">Ahmed <span class="trait">Balanced</span></div>
+            <div class="seat-meta"><span class="card-count" id="count-3">13</span> cards</div>
+            <div class="thinking-indicator" id="thinking-3">Thinking<span>.</span><span>.</span><span>.</span></div>
+            <div class="finished-badge" id="finished-3"></div>
+          </div>
+          <div class="bot-card-stack" id="stack-3" aria-hidden="true"></div>
+        </div>
+
+        <!-- CENTER PLAYING AREA -->
+        <div class="center-arena">
+          <div class="arena-hud">
+            <div id="required-suit-pill" class="suit-pill hidden"></div>
+            <div id="game-message" class="game-message">Starting game...</div>
+          </div>
+
+          <div class="played-slots">
+            <div id="played-slot-2" class="played-slot slot-top"></div>
+            <div id="played-slot-1" class="played-slot slot-left"></div>
+            <div id="played-slot-3" class="played-slot slot-right"></div>
+            <div id="played-slot-0" class="played-slot slot-bottom"></div>
+          </div>
+
+          <!-- THULLA / ROUND RESULT BANNER -->
+          <div id="result-banner" class="result-banner hidden" aria-live="polite">
+            <div id="result-banner-title" class="banner-title">THULLA!</div>
+            <div id="result-banner-sub" class="banner-sub"></div>
+          </div>
+        </div>
+
+        <!-- ERROR TOAST -->
+        <div id="error-toast" class="error-toast hidden" role="alert"></div>
+      </div>
+
+      <!-- HUMAN PLAYER AREA -->
+      <div id="seat-0" class="human-area">
+        <div class="human-header">
+          <div class="human-identity">
+            <div class="seat-avatar human-avatar" id="human-avatar">P</div>
+            <div>
+              <div class="seat-name"><span id="human-name">Player</span> <span id="finished-0" class="finished-inline"></span></div>
+              <div class="seat-meta"><span id="count-0">13</span> cards · Discard: <span id="discard-count">0</span></div>
+            </div>
+          </div>
+          <div id="turn-pill" class="turn-pill hidden">Your Turn</div>
+          <button id="mobile-play-btn" type="button" class="btn btn-gold btn-small hidden">Play Selected Card</button>
+        </div>
+
+        <div id="human-hand" class="human-hand" role="list" aria-label="Your Cards"></div>
+      </div>
+    </main>
+  </section>
+
+  <!-- HOW TO PLAY MODAL -->
+  <div id="rules-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+    <div class="modal-backdrop" data-close="rules-modal"></div>
+    <div class="modal-content modal-wide">
+      <div class="modal-header">
+        <h2 id="rules-title">How to Play Thulla (Bhabhi)</h2>
+        <button class="modal-close" data-close="rules-modal" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body rules-body">
+        <p><strong>Objective:</strong> Get rid of all 13 cards as fast as possible. The last player left holding cards is the <strong>Bhabhi</strong>!</p>
+        <div class="rules-grid">
+          <div class="rule-box">
+            <h3>1. Opening Round</h3>
+            <p>Whoever holds <strong>A♠</strong> plays it first. Everyone follows Spades if they can. <strong>No Thulla</strong> is allowed in Round 1.</p>
+          </div>
+          <div class="rule-box">
+            <h3>2. Following Suit</h3>
+            <p>In normal rounds, you <strong>must</strong> play the same suit as the first card if you have one. Card rank: 2 (low) → A (high).</p>
+          </div>
+          <div class="rule-box">
+            <h3>3. Normal Round Win</h3>
+            <p>If everyone follows suit, all played cards are discarded and the player with the highest card leads next.</p>
+          </div>
+          <div class="rule-box">
+            <h3>4. Giving Thulla</h3>
+            <p>If you have <strong>no card</strong> of the required suit, play any other suit. The round stops immediately and the player with the highest card of the original suit collects <strong>all cards on the table</strong>!</p>
+          </div>
+        </div>
+        <div class="thulla-example">
+          <div class="example-label">Thulla Example</div>
+          <div class="example-cards">
+            <span class="mini-card red">7♥</span>
+            <span class="arrow">→</span>
+            <span class="mini-card red">J♥</span>
+            <span class="arrow">→</span>
+            <span class="mini-card red highlight">K♥</span>
+            <span class="arrow">→</span>
+            <span class="mini-card black thulla-tag">4♠</span>
+          </div>
+          <p class="example-caption">4♠ breaks Hearts! Whoever played <strong>K♥</strong> (highest Heart) collects all 4 cards and leads next.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-backdrop" data-close="settings-modal"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="settings-title">Settings</h2>
+        <button class="modal-close" data-close="settings-modal" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body settings-body">
+        <label class="setting-row">
+          <span>Sound Effects</span>
+          <input id="pref-sound" type="checkbox" checked />
+        </label>
+        <label class="setting-row">
+          <span>Volume</span>
+          <input id="pref-volume" type="range" min="0" max="100" value="60" />
+        </label>
+        <label class="setting-row">
+          <span>Animations</span>
+          <input id="pref-anim" type="checkbox" checked />
+        </label>
+        <label class="setting-row">
+          <span>Fast Mode (shorter bot delay)</span>
+          <input id="pref-fast" type="checkbox" />
+        </label>
+        <label class="setting-row">
+          <span>Confirm Before Restart</span>
+          <input id="pref-confirm-restart" type="checkbox" checked />
+        </label>
+        <label class="setting-row">
+          <span>Card Sorting</span>
+          <select id="pref-sort">
+            <option value="suit_rank">Suit &amp; Rank</option>
+            <option value="rank">Rank Only</option>
+          </select>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAUSE MODAL -->
+  <div id="pause-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content modal-small">
+      <div class="modal-header">
+        <h2 id="pause-title">Game Paused</h2>
+      </div>
+      <div class="modal-body pause-actions">
+        <button id="resume-btn" type="button" class="btn btn-gold">Resume Game</button>
+        <button id="restart-btn" type="button" class="btn btn-ghost">Restart Game</button>
+        <button id="pause-rules-btn" type="button" class="btn btn-ghost">How to Play</button>
+        <button id="pause-settings-btn" type="button" class="btn btn-ghost">Settings</button>
+        <button id="main-menu-btn" type="button" class="btn btn-danger-outline">Return to Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATISTICS MODAL -->
+  <div id="stats-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="stats-title">
+    <div class="modal-backdrop" data-close="stats-modal"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="stats-title">Personal Statistics</h2>
+        <button class="modal-close" data-close="stats-modal" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="stats-grid" class="stats-grid"></div>
+        <div class="modal-footer">
+          <button id="reset-stats-btn" type="button" class="btn btn-danger-outline btn-small">Reset Statistics</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER MODAL -->
+  <div id="gameover-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content modal-wide">
+      <div id="confetti-layer" class="confetti-layer" aria-hidden="true"></div>
+      <div class="modal-header center-header">
+        <h2 id="gameover-title">Game Over</h2>
+      </div>
+      <div class="modal-body">
+        <table class="rankings-table">
+          <thead>
+            <tr>
+              <th>Pos</th>
+              <th>Player</th>
+              <th>Cards Left</th>
+              <th>Thulla Given</th>
+              <th>Thulla Recv</th>
+            </tr>
+          </thead>
+          <tbody id="rankings-tbody"></tbody>
+        </table>
+        <div class="gameover-actions">
+          <button id="play-again-btn" type="button" class="btn btn-gold">Play Again</button>
+          <button id="gameover-stats-btn" type="button" class="btn btn-ghost">View Statistics</button>
+          <button id="gameover-menu-btn" type="button" class="btn btn-ghost">Main Menu</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>
